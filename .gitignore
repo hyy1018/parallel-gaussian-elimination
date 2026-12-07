@@ -1,0 +1,7 @@
+.vs/
+x64/
+/openmp/openmp/
+/mpi/mpi/
+/cuda/cuda/
+*.user
+*.csv
