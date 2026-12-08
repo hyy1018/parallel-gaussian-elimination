@@ -27,6 +27,7 @@ Matrix sizes tested: 256, 512, 1024, 2048 and 4096. Each time is the average of 
 - OpenMP: nothing extra, OpenMP support is turned on in the project
 - MPI: [Microsoft MPI (MS-MPI)](https://learn.microsoft.com/message-passing-interface/microsoft-mpi), both the runtime and the SDK. The project reads the `MSMPI_INC` and `MSMPI_LIB64` environment variables set by the installer
 - CUDA: an NVIDIA GPU and the CUDA Toolkit (the project uses the CUDA 13.5 build customisation; change the version in `cuda.vcxproj` if a different toolkit is installed)
+- Experiments and graphs: Python 3 with numpy and matplotlib (`py -m pip install -r requirements.txt`)
 
 ## How to build and run
 
@@ -61,6 +62,51 @@ Each program shows a menu. Choose option 1 to start. It runs:
 
 then prints a summary. The times are also saved to `results_openmp.csv`, `results_mpi.csv` or `results_cuda.csv`.
 
+## Experiments with 100 datasets
+
+The `scripts` folder runs all four versions on 100 datasets automatically and draws the graphs. It needs Python 3 and two packages:
+
+```
+py -m pip install -r requirements.txt
+```
+
+**1. Generate the datasets** (100 files, n = 4 to 11584, from 160 bytes to 1.07 GB, about 12.2 GB in total)
+
+```
+py scripts\generate_datasets.py --dir D:\gaussian_datasets
+```
+
+Each file holds n, the augmented matrix [A | b] and the exact answer x. The size of a dataset is n x (n + 1) x 8 bytes.
+
+**2. Run the experiments** (build the three projects in Release | x64 first)
+
+```
+py scripts\run_experiments.py --data D:\gaussian_datasets
+```
+
+- Size test: every dataset with Sequential, the three OpenMP versions (8 threads), the two MPI versions (8 processes) and the three CUDA versions (16 x 16 block)
+- Scaling test: the datasets closest to 1 MB, 100 MB and 1 GB with 1 to 16 threads or processes and 8 x 8 to 32 x 32 CUDA blocks
+
+All results go to `results\all_results.csv`. If the script is stopped, running it again continues from where it stopped. Add `--max-n 512` for a quick check with the small datasets only.
+
+**3. Draw the graphs**
+
+```
+py scripts\plot_results.py
+```
+
+The PNG files are saved in `results\graphs`.
+
+The script calls each program with the dataset as a command-line argument, for example:
+
+```
+openmp\x64\Release\openmp.exe D:\gaussian_datasets\data_042_n800.bin static 8 3
+mpiexec -n 8 mpi\x64\Release\mpi.exe D:\gaussian_datasets\data_042_n800.bin interleaved 3
+cuda\x64\Release\cuda.exe D:\gaussian_datasets\data_042_n800.bin 2d 16 3
+```
+
+Without arguments the programs show the menu as before.
+
 ## Results (speedup over sequential)
 
 | n | OpenMP static (16 threads) | MPI interleaved (8 processes) | CUDA 2D grid (16 x 16) |
@@ -87,3 +133,7 @@ All results gave PASS.
 | `cuda/cuda.cpp` | Sequential baseline, menu, tests and summary for CUDA |
 | `cuda/cuda_kernel.cu` | CUDA kernels: pivot search, row swap, three elimination kernels, back substitution |
 | `cuda/cuda_kernel.cuh` | Declarations shared by `cuda.cpp` and `cuda_kernel.cu` |
+| `scripts/generate_datasets.py` | Creates the 100 dataset files |
+| `scripts/run_experiments.py` | Runs every version on every dataset and saves `results/all_results.csv` |
+| `scripts/plot_results.py` | Draws the graphs from the results |
+| `requirements.txt` | Python packages needed by the scripts |

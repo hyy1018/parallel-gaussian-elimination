@@ -576,7 +576,85 @@ int show_menu() {
 	return choice;
 }
 
-int main() {
+////// dataset mode (used by scripts/run_experiments.py)
+
+bool read_dataset(const char* path, double*& A_orig, double*& x_true, int& n) {
+
+	FILE* f = nullptr;
+	if (fopen_s(&f, path, "rb") != 0 || !f) return false;
+
+	if (fread(&n, sizeof(int), 1, f) != 1 || n <= 0) {
+		fclose(f);
+		return false;
+	}
+
+	size_t elems = (size_t)n * (n + 1);
+	A_orig = new double[elems];
+	x_true = new double[n];
+
+	bool ok = fread(A_orig, sizeof(double), elems, f) == elems &&
+		fread(x_true, sizeof(double), n, f) == (size_t)n;
+
+	fclose(f);
+	return ok;
+}
+
+// cuda.exe <dataset> <row|2d|shared> <block> <runs>
+int run_dataset(int argc, char* argv[]) {
+
+	if (argc != 5) {
+		printf("Usage: cuda.exe <dataset> <row|2d|shared> <block> <runs>\n");
+		return 1;
+	}
+
+	const char* method = argv[2];
+	int bs = atoi(argv[3]);
+	int runs = atoi(argv[4]);
+
+	int v = -1;
+	if (strcmp(method, "row") == 0) v = 0;
+	else if (strcmp(method, "2d") == 0) v = 1;
+	else if (strcmp(method, "shared") == 0) v = 2;
+
+	if (v < 0 || (bs != 8 && bs != 16 && bs != 32) || runs < 1) {
+		printf("ERROR: method must be row, 2d or shared, block 8, 16 or 32, runs at least 1\n");
+		return 1;
+	}
+
+	int n = 0;
+	double* A_orig = nullptr;
+	double* x_true = nullptr;
+
+	if (!read_dataset(argv[1], A_orig, x_true, n)) {
+		printf("ERROR: cannot read dataset %s\n", argv[1]);
+		return 1;
+	}
+
+	cuda_init();
+	warm_up();
+
+	double* x = new double[n];
+	double total = 0.0, kernel_total = 0.0, kernel_time = 0.0;
+
+	for (int r = 0; r < runs; r++) {
+		total += gaussian_cuda(A_orig, x, n, v, bs, &kernel_time);
+		kernel_total += kernel_time;
+	}
+
+	printf("RESULT,%.9e,%.6e,%.6e,%.9e\n", total / runs, max_difference(x, x_true, n),
+		residual(A_orig, x, n), kernel_total / runs);
+
+	delete[] A_orig;
+	delete[] x_true;
+	delete[] x;
+	return 0;
+}
+
+int main(int argc, char* argv[]) {
+
+	if (argc > 1) {
+		return run_dataset(argc, argv);
+	}
 
 	int choice = 0;
 

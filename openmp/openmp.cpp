@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <cmath>
 #include <cstring>
+#include <cstdlib>
 #include <random>
 #include <omp.h>
 
@@ -753,7 +754,88 @@ int show_menu() {
 	return choice;
 }
 
-int main() {
+////// dataset mode (used by scripts/run_experiments.py)
+
+bool read_dataset(const char* path, double*& A_orig, double*& x_true, int& n) {
+
+	FILE* f = nullptr;
+	if (fopen_s(&f, path, "rb") != 0 || !f) return false;
+
+	if (fread(&n, sizeof(int), 1, f) != 1 || n <= 0) {
+		fclose(f);
+		return false;
+	}
+
+	size_t elems = (size_t)n * (n + 1);
+	A_orig = new double[elems];
+	x_true = new double[n];
+
+	bool ok = fread(A_orig, sizeof(double), elems, f) == elems &&
+		fread(x_true, sizeof(double), n, f) == (size_t)n;
+
+	fclose(f);
+	return ok;
+}
+
+// openmp.exe <dataset> <seq|spmd|static|static1> <threads> <runs>
+int run_dataset(int argc, char* argv[]) {
+
+	if (argc != 5) {
+		printf("Usage: openmp.exe <dataset> <seq|spmd|static|static1> <threads> <runs>\n");
+		return 1;
+	}
+
+	const char* method = argv[2];
+	int threads = atoi(argv[3]);
+	int runs = atoi(argv[4]);
+
+	int v = -1;
+	if (strcmp(method, "spmd") == 0) v = 0;
+	else if (strcmp(method, "static") == 0) v = 1;
+	else if (strcmp(method, "static1") == 0) v = 2;
+	else if (strcmp(method, "seq") != 0) {
+		printf("ERROR: unknown method %s\n", method);
+		return 1;
+	}
+	if (threads < 1 || threads > MAX_THREADS || runs < 1) {
+		printf("ERROR: threads must be 1 to %d and runs at least 1\n", MAX_THREADS);
+		return 1;
+	}
+
+	int n = 0;
+	double* A_orig = nullptr;
+	double* x_true = nullptr;
+
+	if (!read_dataset(argv[1], A_orig, x_true, n)) {
+		printf("ERROR: cannot read dataset %s\n", argv[1]);
+		return 1;
+	}
+
+	size_t bytes = (size_t)n * (n + 1) * sizeof(double);
+	double* A = new double[(size_t)n * (n + 1)];
+	double* x = new double[n];
+	double total = 0.0;
+
+	for (int r = 0; r < runs; r++) {
+		memcpy(A, A_orig, bytes);
+		if (v < 0) total += gaussian_serial(A, x, n);
+		else total += versions[v](A, x, n, threads);
+	}
+
+	printf("RESULT,%.9e,%.6e,%.6e\n", total / runs, max_difference(x, x_true, n), residual(A_orig, x, n));
+
+	delete[] A_orig;
+	delete[] A;
+	delete[] x_true;
+	delete[] x;
+	return 0;
+}
+
+int main(int argc, char* argv[]) {
+
+	if (argc > 1) {
+		return run_dataset(argc, argv);
+	}
 
 	int choice = 0;
 

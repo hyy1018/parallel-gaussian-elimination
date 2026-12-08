@@ -5,3 +5,5 @@ x64/
 /cuda/cuda/
 *.user
 *.csv
+/datasets/
+__pycache__/

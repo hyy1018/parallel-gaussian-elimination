@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <cmath>
 #include <cstring>
+#include <cstdlib>
 #include <random>
 #include <thread>
 #include <chrono>
@@ -748,6 +749,83 @@ int show_menu() {
 	return choice;
 }
 
+////// dataset mode (used by scripts/run_experiments.py)
+
+bool read_dataset(const char* path, double*& A_orig, double*& x_true, int& n) {
+
+	FILE* f = nullptr;
+	if (fopen_s(&f, path, "rb") != 0 || !f) return false;
+
+	if (fread(&n, sizeof(int), 1, f) != 1 || n <= 0) {
+		fclose(f);
+		return false;
+	}
+
+	size_t elems = (size_t)n * (n + 1);
+	A_orig = new double[elems];
+	x_true = new double[n];
+
+	bool ok = fread(A_orig, sizeof(double), elems, f) == elems &&
+		fread(x_true, sizeof(double), n, f) == (size_t)n;
+
+	fclose(f);
+	return ok;
+}
+
+// mpiexec -n <processes> mpi.exe <dataset> <sectioned|interleaved> <runs>
+int run_dataset(int argc, char** argv) {
+
+	int v = -1;
+	int runs = 0;
+	int n = 0;
+	double* A_orig = nullptr;
+	double* x_true = nullptr;
+
+	if (argc == 4) {
+		if (strcmp(argv[2], "sectioned") == 0) v = 0;
+		else if (strcmp(argv[2], "interleaved") == 0) v = 1;
+		runs = atoi(argv[3]);
+	}
+
+	if (world_rank == 0) {
+		if (v < 0 || runs < 1) {
+			printf("Usage: mpiexec -n <processes> mpi.exe <dataset> <sectioned|interleaved> <runs>\n");
+			n = -1;
+		}
+		else if (!read_dataset(argv[1], A_orig, x_true, n)) {
+			printf("ERROR: cannot read dataset %s\n", argv[1]);
+			n = -1;
+		}
+		else if (n % world_size != 0) {
+			printf("ERROR: %d rows cannot be shared equally by %d processes\n", n, world_size);
+			n = -1;
+		}
+	}
+
+	MPI_Bcast(&n, 1, MPI_INT, 0, MPI_COMM_WORLD);
+	if (n < 0) {
+		delete[] A_orig;
+		delete[] x_true;
+		return 1;
+	}
+
+	double* x = new double[n];
+	double total = 0.0;
+
+	for (int r = 0; r < runs; r++) {
+		total += versions[v](A_orig, x, n);
+	}
+
+	if (world_rank == 0) {
+		printf("RESULT,%.9e,%.6e,%.6e\n", total / runs, max_difference(x, x_true, n), residual(A_orig, x, n));
+	}
+
+	delete[] A_orig;
+	delete[] x_true;
+	delete[] x;
+	return 0;
+}
+
 int main(int argc, char** argv) {
 
 	int name_len;
@@ -757,6 +835,12 @@ int main(int argc, char** argv) {
 	MPI_Comm_rank(MPI_COMM_WORLD, &world_rank);
 	MPI_Comm_size(MPI_COMM_WORLD, &world_size);
 	MPI_Get_processor_name(processor_name, &name_len);
+
+	if (argc > 1) {
+		int result = run_dataset(argc, argv);
+		MPI_Finalize();
+		return result;
+	}
 
 	if (world_rank == 0) {
 		print_banner();
