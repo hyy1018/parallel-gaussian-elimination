@@ -12,14 +12,16 @@ The program solves a system of linear equations **Ax = b** with Gaussian elimina
 
 ## Test data and checking
 
-Each program generates an n x n system with a fixed random seed (`mt19937(100)`), so every run uses the same matrices. The values of A are between -10 and 10, and the true answer is set to `x[i] = 1 + (i % 10)`, then `b = A * x`. Because the answer is known, every result is checked with:
+The main experiments use **100 public matrices from the [SuiteSparse Matrix Collection](https://sparse.tamu.edu)** (see [Experiments with 100 public datasets](#experiments-with-100-public-datasets)). The matrices are stored in the [`datasets` release](https://github.com/hyy1018/parallel-gaussian-elimination/releases/tag/datasets) of this repository and the script downloads them automatically.
 
-- the maximum difference from the sequential answer, and
+For every matrix A the true answer is set to `x[i] = 1 + (i % 10)`, then `b = A * x`. Because the answer is known, every result is checked with:
+
+- the maximum difference from the known answer, and
 - the residual `max |Ax - b|`.
 
 A result is marked PASS when the difference is below `1e-6`.
 
-Matrix sizes tested: 256, 512, 1024, 2048 and 4096. Each time is the average of 3 runs.
+The menu mode of each program (run without arguments) is only a quick demonstration: it builds its own small test systems with a fixed random seed (`mt19937(100)`) for n = 256 to 4096.
 
 ## Requirements
 
@@ -62,34 +64,38 @@ Each program shows a menu. Choose option 1 to start. It runs:
 
 then prints a summary. The times are also saved to `results_openmp.csv`, `results_mpi.csv` or `results_cuda.csv`.
 
-## Experiments with 100 datasets
+## Experiments with 100 public datasets
 
-The `scripts` folder runs all four versions on 100 datasets automatically and draws the graphs. It needs Python 3 and two packages:
+The `scripts` folder runs all four versions on 100 public datasets automatically and draws the graphs. It needs Python 3 and two packages:
 
 ```
 py -m pip install -r requirements.txt
 ```
 
-**1. Generate the datasets** (100 files, n = 4 to 11584, from 160 bytes to 1.07 GB, about 12.2 GB in total)
+**Datasets.** 100 square real matrices from the [SuiteSparse Matrix Collection](https://sparse.tamu.edu), with n = 5 to 11445. They come from real problems (circuit simulation, structural mechanics, fluid dynamics, graphs, chemistry and others). The list is in `scripts/datasets.csv`. The matrices are uploaded, as compressed Matrix Market files (`.mtx.gz`, about 12 MB in total), to the GitHub release:
+
+**https://github.com/hyy1018/parallel-gaussian-elimination/releases/tag/datasets**
+
+The programs read a dense augmented matrix [A | b], so a dataset takes n x (n + 1) x 8 bytes in memory: from 240 bytes (n = 5) to 1.05 GB (n = 11445), about 7.2 GB for all 100.
+
+**1. Run the experiments** (build the three projects in Release | x64 first)
 
 ```
-py scripts\generate_datasets.py --dir D:\gaussian_datasets
+py scripts\run_experiments.py --data D:\gaussian_public
 ```
 
-Each file holds n, the augmented matrix [A | b] and the exact answer x. The size of a dataset is n x (n + 1) x 8 bytes.
+For each dataset, one by one, the script:
 
-**2. Run the experiments** (build the three projects in Release | x64 first)
-
-```
-py scripts\run_experiments.py --data D:\gaussian_datasets
-```
+1. downloads `<group>_<name>.mtx.gz` from the GitHub release into `<data>\mtx` (skipped if it is already there),
+2. converts it to the binary file read by the programs, `<data>\bin\<name>.bin` (n, then [A | b], then the known answer x),
+3. feeds the file to every program, one test at a time.
 
 - Size test: every dataset with Sequential, the three OpenMP versions (8 threads), the two MPI versions (8 processes) and the three CUDA versions (16 x 16 block)
-- Scaling test: the datasets closest to 1 MB, 100 MB and 1 GB with 1 to 16 threads or processes and 8 x 8 to 32 x 32 CUDA blocks
+- Scaling test: the datasets closest to 1 MB, 100 MB and 1 GB (`JGD_CAG_CAG_mat364`, `HB_lshp3466`, `Oberwolfach_t2dah_e`) with 1 to 16 threads or processes and 8 x 8 to 32 x 32 CUDA blocks
 
 All results go to `results\all_results.csv`. If the script is stopped, running it again continues from where it stopped. Add `--max-n 512` for a quick check with the small datasets only.
 
-**3. Draw the graphs**
+**2. Draw the graphs**
 
 ```
 py scripts\plot_results.py
@@ -100,40 +106,42 @@ The PNG files are saved in `results\graphs`.
 The script calls each program with the dataset as a command-line argument, for example:
 
 ```
-openmp\x64\Release\openmp.exe D:\gaussian_datasets\data_042_n800.bin static 8 3
-mpiexec -n 8 mpi\x64\Release\mpi.exe D:\gaussian_datasets\data_042_n800.bin interleaved 3
-cuda\x64\Release\cuda.exe D:\gaussian_datasets\data_042_n800.bin 2d 16 3
+openmp\x64\Release\openmp.exe D:\gaussian_public\bin\HB_1138_bus.bin static 8 3
+mpiexec -n 8 mpi\x64\Release\mpi.exe D:\gaussian_public\bin\HB_1138_bus.bin interleaved 3
+cuda\x64\Release\cuda.exe D:\gaussian_public\bin\HB_1138_bus.bin 2d 16 3
 ```
 
 Without arguments the programs show the menu as before.
 
-## Results (100 datasets)
+`scripts/select_datasets.py` is the script that chose the 100 matrices from the collection (it only needs to be run once, by whoever prepares the release): it keeps square real matrices with 4 <= n <= 11600, picks the matrix closest to each of 100 sizes spread evenly on a log scale, and keeps a matrix only if numpy solves it with an error below `1e-9`, so singular or badly conditioned matrices are skipped.
 
-Tested on one computer with an Intel Core i5-14450HX (10 cores, 20 MB cache) and an NVIDIA RTX 4050 Laptop GPU. All 1,002 tests gave PASS. The full results are in `results/all_results.csv` and the graphs in `results/graphs`.
+## Results (100 public datasets)
 
-Speedup over sequential for 13 of the 100 datasets:
+Tested on one computer with an Intel Core i5-14450HX (10 cores, 20 MB cache) and an NVIDIA RTX 4050 Laptop GPU. All 1,002 tests gave PASS (largest error 4.5e-9). The full results are in `results/all_results.csv` and the graphs in `results/graphs`.
 
-| Dataset size | n | Sequential time (s) | OpenMP static (8 threads) | MPI interleaved (8 processes) | CUDA 2D grid (16 x 16) |
-|---|---|---|---|---|---|
-| 160 B | 4 | 1.400e-07 | 0.0015 | 0.0028 | 0.0014 |
-| 576 B | 8 | 3.300e-07 | 0.0022 | 0.0030 | 0.0020 |
-| 8.45 KB | 32 | 4.180e-06 | 0.0144 | 0.0107 | 0.0086 |
-| 101 KB | 112 | 1.696e-04 | 0.217 | 0.168 | 0.104 |
-| 994 KB | 352 | 0.00237 | 0.860 | 0.587 | 0.413 |
-| 5.13 MB | 800 | 0.0319 | 2.867 | 1.455 | 1.237 |
-| 9.76 MB | 1104 | 0.0917 | 3.700 | 2.425 | 1.655 |
-| 24.8 MB | 1760 | 0.563 | **5.361** | 3.918 | 2.977 |
-| 39 MB | 2208 | 1.534 | 4.142 | 3.543 | 4.212 |
-| 98.3 MB | 3504 | 7.172 | 2.347 | 2.202 | 5.053 |
-| 296 MB | 6080 | 41.01 | 1.867 | 1.793 | 5.772 |
-| 978 MB | 11056 | 245.7 | 1.732 | 1.752 | 5.851 |
-| 1.07 GB | 11584 | 279.6 | 1.707 | 1.726 | 5.781 |
+Speedup over sequential for 12 of the 100 datasets:
+
+| Dataset size | n | Matrix | Sequential time (s) | OpenMP static (8 threads) | MPI interleaved (8 processes) | CUDA 2D grid (16 x 16) |
+|---|---|---|---|---|---|---|
+| 240 B | 5 | vanHeukelum/cage3 | 1.600e-07 | 0.0005 | 0.0024 | 0.0012 |
+| 720 B | 9 | vanHeukelum/cage4 | 3.200e-07 | 0.0028 | 0.0032 | 0.0018 |
+| 8.45 KB | 32 | Hamrle/Hamrle1 | 5.410e-06 | 0.019 | 0.015 | 0.011 |
+| 90.7 KB | 106 | ML_Graph/breasttissue_10NN | 8.109e-05 | 0.104 | 0.077 | 0.050 |
+| 1.06 MB | 364 | JGD_CAG/CAG_mat364 | 0.00266 | 0.884 | 0.734 | 0.360 |
+| 5.35 MB | 817 | HB/bcsstm19 | 0.0346 | 2.32 | 2.03 | 0.69 |
+| 10.4 MB | 1138 | HB/1138_bus | 0.0980 | 3.99 | 2.70 | 0.81 |
+| 26.6 MB | 1824 | Nasa/nasa1824 | 0.657 | **5.77** | 4.32 | 1.48 |
+| 42.8 MB | 2312 | VDOL/lowThrust_2 | 1.952 | 4.01 | 3.39 | 2.75 |
+| 96.1 MB | 3466 | HB/lshp3466 | 7.071 | 2.38 | 2.09 | 2.32 |
+| 301 MB | 6136 | Shen/shermanACd | 49.23 | 1.99 | 1.98 | 2.93 |
+| 1.05 GB | 11445 | Oberwolfach/t2dah_e | 309.7 | 1.84 | 1.84 | 2.86 |
 
 - Below about 1.3 MB the sequential program is the fastest, because the cost of creating threads, sending messages or launching kernels is larger than the work.
-- From about 1.3 MB to 39 MB OpenMP is the fastest, with the highest CPU speedup of 5.36x at 24.8 MB. MPI follows closely (highest 4.17x at 32.5 MB).
-- Above 39 MB CUDA is the fastest (highest 5.89x at 170 MB). OpenMP and MPI fall to about 1.7x because the matrix no longer fits in the CPU cache and the cores share the same memory bandwidth.
+- From about 1.3 MB to about 100 MB OpenMP is the fastest, with the highest CPU speedup of 5.77x at 26.6 MB. MPI follows closely (highest 4.41x at 30.9 MB).
+- Above about 115 MB CUDA is the fastest (highest 3.63x at 350 MB). OpenMP and MPI fall to about 1.8x because the matrix no longer fits in the CPU cache and the cores share the same memory bandwidth.
+- `HB/fs_760_1` (4.6 MB) is a visible spike in the graphs: its values range from 1e-23 to 3.5e8, which makes the sequential CPU code unusually slow (checked by running it again), so the parallel versions look faster there.
 
-Scaling test (1 MB, 100 MB and 1 GB datasets): OpenMP reaches only about 1.77x with 16 threads on the 1 GB dataset, MPI interleaved is best with 8 processes, and the CUDA 16 x 16 block is the best block size (5.85x for 1 GB with the 2D grid version).
+Scaling test (1 MB, 100 MB and 1 GB datasets): on the 1 GB dataset OpenMP and MPI reach only about 2.0x with 16 threads or processes, because memory bandwidth is the limit. On the 1 MB dataset more workers make things slower (best is 4 threads or processes). For CUDA the 8 x 8 and 16 x 16 blocks are the best (2.86x for 1 GB with the 2D grid version), and 32 x 32 is slower.
 
 ## Files
 
@@ -145,8 +153,10 @@ Scaling test (1 MB, 100 MB and 1 GB datasets): OpenMP reaches only about 1.77x w
 | `cuda/cuda.cpp` | Sequential baseline, menu, tests and summary for CUDA |
 | `cuda/cuda_kernel.cu` | CUDA kernels: pivot search, row swap, three elimination kernels, back substitution |
 | `cuda/cuda_kernel.cuh` | Declarations shared by `cuda.cpp` and `cuda_kernel.cu` |
-| `scripts/generate_datasets.py` | Creates the 100 dataset files |
-| `scripts/run_experiments.py` | Runs every version on every dataset and saves `results/all_results.csv` |
+| `scripts/datasets.csv` | The 100 SuiteSparse matrices used as datasets |
+| `scripts/select_datasets.py` | Chose the 100 matrices from the SuiteSparse collection (run once, before uploading them to the release) |
+| `scripts/mtx.py` | Reads Matrix Market files and writes the binary dataset files |
+| `scripts/run_experiments.py` | Downloads each dataset from the GitHub release, runs every version on it and saves `results/all_results.csv` |
 | `scripts/plot_results.py` | Draws the graphs from the results |
 | `requirements.txt` | Python packages needed by the scripts |
 | `results/all_results.csv` | Results of all 1,002 tests |
