@@ -135,23 +135,36 @@ double gaussian_serial(double* A, double* x, int n) {
 
 ////// mpi
 
+// n rows are shared by size processes: every process gets base rows,
+// and the first extra processes get one more row (n does not need to be divisible by size)
 struct Distribution {
 	int rank;
 	int size;
-	int rows_per;
+	int base;
+	int extra;
 	int interleaved;
 };
 
+int rows_of(const Distribution& d, int r) {
+	return d.base + (r < d.extra ? 1 : 0);
+}
+
+int first_row_of(const Distribution& d, int r) {
+	return r * d.base + (r < d.extra ? r : d.extra);
+}
+
 int owner_of(const Distribution& d, int i) {
-	return d.interleaved ? i % d.size : i / d.rows_per;
+	if (d.interleaved) return i % d.size;
+	int big = (d.base + 1) * d.extra;
+	return i < big ? i / (d.base + 1) : d.extra + (i - big) / d.base;
 }
 
 int local_of(const Distribution& d, int i) {
-	return d.interleaved ? i / d.size : i % d.rows_per;
+	return d.interleaved ? i / d.size : i - first_row_of(d, owner_of(d, i));
 }
 
 int global_of(const Distribution& d, int l) {
-	return d.interleaved ? l * d.size + d.rank : d.rank * d.rows_per + l;
+	return d.interleaved ? l * d.size + d.rank : first_row_of(d, d.rank) + l;
 }
 
 void eliminate_with_pivot(double* row_i, const double* pivot, int n, int k) {
@@ -170,10 +183,17 @@ double gaussian_mpi(double* A, double* x, int n, int interleaved) {
 	MPI_Comm_size(MPI_COMM_WORLD, &size);
 
 	int m = n + 1;
-	int rows_per = n / size;
-	Distribution d = { rank, size, rows_per, interleaved };
+	Distribution d = { rank, size, n / size, n % size, interleaved };
+	int rows_per = rows_of(d, rank);
 
-	double* local_A = new double[(size_t)rows_per * m];
+	int* counts = new int[size];
+	int* displs = new int[size];
+	for (int r = 0; r < size; r++) {
+		counts[r] = rows_of(d, r) * m;
+		displs[r] = first_row_of(d, r) * m;
+	}
+
+	double* local_A = new double[(size_t)rows_per * m + 1];
 	double* pivot = new double[m];
 	double* send_buf = nullptr;
 
@@ -189,7 +209,7 @@ double gaussian_mpi(double* A, double* x, int n, int interleaved) {
 		if (interleaved) {
 			send_buf = new double[(size_t)n * m];
 			for (int i = 0; i < n; i++) {
-				size_t dest = ((size_t)owner_of(d, i) * rows_per + local_of(d, i)) * m;
+				size_t dest = ((size_t)first_row_of(d, owner_of(d, i)) + local_of(d, i)) * m;
 				memcpy(&send_buf[dest], &A[(size_t)i * m], m * sizeof(double));
 			}
 		}
@@ -198,9 +218,10 @@ double gaussian_mpi(double* A, double* x, int n, int interleaved) {
 		}
 	}
 
-	MPI_Scatter(
+	MPI_Scatterv(
 		send_buf,
-		rows_per * m,
+		counts,
+		displs,
 		MPI_DOUBLE,
 		local_A,
 		rows_per * m,
@@ -320,6 +341,8 @@ double gaussian_mpi(double* A, double* x, int n, int interleaved) {
 	}
 	delete[] local_A;
 	delete[] pivot;
+	delete[] counts;
+	delete[] displs;
 
 	return max_time;
 }
@@ -794,10 +817,6 @@ int run_dataset(int argc, char** argv) {
 		}
 		else if (!read_dataset(argv[1], A_orig, x_true, n)) {
 			printf("ERROR: cannot read dataset %s\n", argv[1]);
-			n = -1;
-		}
-		else if (n % world_size != 0) {
-			printf("ERROR: %d rows cannot be shared equally by %d processes\n", n, world_size);
 			n = -1;
 		}
 	}

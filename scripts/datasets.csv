@@ -1,0 +1,101 @@
+id,group,name,n,nnz,spd,kind,file,dense_bytes
+1,vanHeukelum,cage3,5,19,0,directed weighted graph,vanHeukelum_cage3.mtx.gz,240
+2,Mycielski,mycielskian3,5,10,0,undirected graph,Mycielski_mycielskian3.mtx.gz,240
+3,Grund,b1_ss,7,15,0,chemical process simulation problem,Grund_b1_ss.mtx.gz,448
+4,vanHeukelum,cage4,9,49,0,directed weighted graph,vanHeukelum_cage4.mtx.gz,720
+5,Pajek,Stranke94,10,90,0,undirected weighted graph,Pajek_Stranke94.mtx.gz,880
+6,Pajek,Tina_AskCog,11,36,0,directed graph,Pajek_Tina_AskCog.mtx.gz,1056
+7,Mycielski,mycielskian4,11,40,0,undirected graph,Mycielski_mycielskian4.mtx.gz,1056
+8,Oberwolfach,LFAT5,14,46,1,model reduction problem,Oberwolfach_LFAT5.mtx.gz,1680
+9,Oberwolfach,LF10,18,82,1,model reduction problem,Oberwolfach_LF10.mtx.gz,2736
+10,JGD_Trefethen,Trefethen_20b,19,147,1,combinatorial problem,JGD_Trefethen_Trefethen_20b.mtx.gz,3040
+11,JGD_Trefethen,Trefethen_20,20,158,1,combinatorial problem,JGD_Trefethen_Trefethen_20.mtx.gz,3360
+12,Mycielski,mycielskian5,23,142,0,undirected graph,Mycielski_mycielskian5.mtx.gz,4416
+13,HB,can_24,24,160,0,structural problem,HB_can_24.mtx.gz,4800
+14,HB,pores_1,30,180,0,computational fluid dynamics problem,HB_pores_1.mtx.gz,7440
+15,Hamrle,Hamrle1,32,98,0,circuit simulation problem,Hamrle_Hamrle1.mtx.gz,8448
+16,HB,ibm32,32,126,0,directed graph,HB_ibm32.mtx.gz,8448
+17,vanHeukelum,cage5,37,233,0,directed weighted graph,vanHeukelum_cage5.mtx.gz,11248
+18,HB,bcspwr01,39,131,0,power network problem,HB_bcspwr01.mtx.gz,12480
+19,Mycielski,mycielskian6,47,472,0,undirected graph,Mycielski_mycielskian6.mtx.gz,18048
+20,HB,bcsstk01,48,400,1,structural problem,HB_bcsstk01.mtx.gz,18816
+21,Pothen,mesh1e1,48,306,1,structural problem,Pothen_mesh1e1.mtx.gz,18816
+22,Pothen,mesh1em1,48,306,1,structural problem,Pothen_mesh1em1.mtx.gz,18816
+23,Pothen,mesh1em6,48,306,1,structural problem,Pothen_mesh1em6.mtx.gz,18816
+24,Grund,d_ss,53,144,0,chemical process simulation problem,Grund_d_ss.mtx.gz,22896
+25,HB,dwt_59,59,267,0,structural problem,HB_dwt_59.mtx.gz,28320
+26,HB,impcol_b,59,271,0,chemical process simulation problem,HB_impcol_b.mtx.gz,28320
+27,Pajek,GD95_c,62,287,0,directed graph,Pajek_GD95_c.mtx.gz,31248
+28,Bai,bfwa62,62,450,0,electromagnetics problem,Bai_bfwa62.mtx.gz,31248
+29,Bai,bfwb62,62,342,0,electromagnetics problem,Bai_bfwb62.mtx.gz,31248
+30,HB,can_62,62,218,0,structural problem,HB_can_62.mtx.gz,31248
+31,HB,bcsstk02,66,4356,1,structural problem,HB_bcsstk02.mtx.gz,35376
+32,HB,bcsstm02,66,66,1,structural problem,HB_bcsstm02.mtx.gz,35376
+33,HB,dwt_66,66,320,0,structural problem,HB_dwt_66.mtx.gz,35376
+34,HB,west0067,67,294,0,chemical process simulation problem,HB_west0067.mtx.gz,36448
+35,JGD_CAG,CAG_mat72,72,1012,0,combinatorial problem,JGD_CAG_CAG_mat72.mtx.gz,42048
+36,HB,can_73,73,377,0,structural problem,HB_can_73.mtx.gz,43216
+37,HB,ash85,85,523,0,least squares problem,HB_ash85.mtx.gz,58480
+38,Grund,d_dyn,87,230,0,chemical process simulation problem,Grund_d_dyn.mtx.gz,61248
+39,Grund,d_dyn1,87,232,0,chemical process simulation problem,Grund_d_dyn1.mtx.gz,61248
+40,vanHeukelum,cage6,93,785,0,directed weighted graph,vanHeukelum_cage6.mtx.gz,69936
+41,HB,nos4,100,594,1,structural problem,HB_nos4.mtx.gz,80800
+42,ML_Graph,breasttissue_10NN,106,1412,0,undirected weighted graph,ML_Graph_breasttissue_10NN.mtx.gz,90736
+43,HB,bcspwr03,118,476,0,power network problem,HB_bcspwr03.mtx.gz,112336
+44,HB,arc130,130,1037,0,materials problem,HB_arc130.mtx.gz,136240
+45,HB,bcsstm22,138,138,1,structural problem,HB_bcsstm22.mtx.gz,153456
+46,JGD_Trefethen,Trefethen_150,150,2040,1,combinatorial problem,JGD_Trefethen_Trefethen_150.mtx.gz,181200
+47,HB,can_161,161,1377,0,structural problem,HB_can_161.mtx.gz,208656
+48,Rajat,rajat14,180,1475,0,circuit simulation problem,Rajat_rajat14.mtx.gz,260640
+49,Mycielski,mycielskian8,191,4720,0,undirected graph,Mycielski_mycielskian8.mtx.gz,293376
+50,HB,impcol_a,207,572,0,chemical process simulation problem,HB_impcol_a.mtx.gz,344448
+51,Bai,pde225,225,1065,0,2D/3D problem,Bai_pde225.mtx.gz,406800
+52,HB,saylr1,238,1128,0,computational fluid dynamics problem,HB_saylr1.mtx.gz,455056
+53,HB,lshp_265,265,1753,0,thermal problem,HB_lshp_265.mtx.gz,563920
+54,Pothen,mesh3e1,289,1377,1,structural problem,Pothen_mesh3e1.mtx.gz,670480
+55,HB,dwt_310,310,2448,0,structural problem,HB_dwt_310.mtx.gz,771280
+56,ML_Graph,Ecoli_10NN,336,4560,0,undirected weighted graph,ML_Graph_Ecoli_10NN.mtx.gz,905856
+57,JGD_CAG,CAG_mat364,364,13585,0,combinatorial problem,JGD_CAG_CAG_mat364.mtx.gz,1062880
+58,Bai,bfwb398,398,2910,0,electromagnetics problem,Bai_bfwb398.mtx.gz,1270416
+59,HB,impcol_d,425,1255,0,chemical process simulation problem,HB_impcol_d.mtx.gz,1448400
+60,HB,nos5,468,5172,1,structural problem,HB_nos5.mtx.gz,1755936
+61,JGD_Trefethen,Trefethen_500,500,8478,1,combinatorial problem,JGD_Trefethen_Trefethen_500.mtx.gz,2004000
+62,HB,fs_541_4,541,4273,0,subsequent 2D/3D problem,HB_fs_541_4.mtx.gz,2345776
+63,Boeing,bcsstk34,588,21418,1,structural problem,Boeing_bcsstk34.mtx.gz,2770656
+64,VDOL,dynamicSoaringProblem_1,647,5367,0,optimal control problem,VDOL_dynamicSoaringProblem_1.mtx.gz,3354048
+65,HB,685_bus,685,3249,1,power network problem,HB_685_bus.mtx.gz,3759280
+66,HB,fs_760_1,760,5739,0,2D/3D problem sequence,HB_fs_760_1.mtx.gz,4626880
+67,HB,bcsstm19,817,817,1,structural problem,HB_bcsstm19.mtx.gz,5346448
+68,HB,orsirr_2,886,5970,0,computational fluid dynamics problem,HB_orsirr_2.mtx.gz,6287056
+69,HB,nos3,960,15844,1,structural problem,HB_nos3.mtx.gz,7380480
+70,Rajat,rajat04,1041,8725,0,circuit simulation problem,Rajat_rajat04.mtx.gz,8677776
+71,HB,1138_bus,1138,4054,1,power network problem,HB_1138_bus.mtx.gz,10369456
+72,Sandia,fpga_trans_01,1220,7382,0,circuit simulation problem sequence,Sandia_fpga_trans_01.mtx.gz,11916960
+73,HB,jagmesh9,1349,9101,0,2D/3D problem,HB_jagmesh9.mtx.gz,14569200
+74,VDOL,spaceShuttleEntry_2,1428,24073,0,optimal control problem,VDOL_spaceShuttleEntry_2.mtx.gz,16324896
+75,HB,lshp1561,1561,10681,0,thermal problem,HB_lshp1561.mtx.gz,19506256
+76,Oberwolfach,filter2D,1668,10750,0,model reduction problem,Oberwolfach_filter2D.mtx.gz,22271136
+77,Nasa,nasa1824,1824,39208,1,structural problem,Nasa_nasa1824.mtx.gz,26630400
+78,Goodwin,Goodwin_013,1965,56069,0,computational fluid dynamics,Goodwin_Goodwin_013.mtx.gz,30905520
+79,HB,blckhole,2132,14872,0,structural problem,HB_blckhole.mtx.gz,36380448
+80,VDOL,lowThrust_2,2312,26261,0,optimal control problem,VDOL_lowThrust_2.mtx.gz,42781248
+81,LeGresley,LeGresley_2508,2508,16727,0,power network problem,LeGresley_LeGresley_2508.mtx.gz,50340576
+82,Bomhof,circuit_1,2624,35823,0,circuit simulation problem,Bomhof_circuit_1.mtx.gz,55104000
+83,Mallya,lhr02,2954,36875,0,chemical process simulation problem,Mallya_lhr02.mtx.gz,69832560
+84,Zitney,rdist2,3198,56834,0,chemical process simulation problem,Zitney_rdist2.mtx.gz,81843216
+85,HB,lshp3466,3466,23896,0,thermal problem,HB_lshp3466.mtx.gz,96132976
+86,Schenk_IBMNA,c-22,3792,28870,0,optimization problem,Schenk_IBMNA_c-22.mtx.gz,115064448
+87,DIMACS10,delaunay_n12,4096,24528,0,undirected graph,DIMACS10_delaunay_n12.mtx.gz,134250496
+88,Rothberg,struct4,4350,237798,0,structural problem,Rothberg_struct4.mtx.gz,151414800
+89,AG-Monien,3elt,4720,27444,0,2D/3D problem,AG-Monien_3elt.mtx.gz,178264960
+90,Oberwolfach,rail_5177,5177,35185,0,model reduction problem,Oberwolfach_rail_5177.mtx.gz,214452048
+91,ML_Graph,optdigits_10NN,5620,79650,0,undirected weighted graph,ML_Graph_optdigits_10NN.mtx.gz,252720160
+92,Shen,shermanACd,6136,53329,0,2D/3D problem,Shen_shermanACd.mtx.gz,301253056
+93,Schenk_IBMNA,c-34,6611,64333,0,optimization problem,Schenk_IBMNA_c-34.mtx.gz,349695456
+94,MathWorks,Muu,7102,170134,1,structural problem,MathWorks_Muu.mtx.gz,403564048
+95,FIDAP,ex40,7740,456188,0,computational fluid dynamics problem,FIDAP_ex40.mtx.gz,479322720
+96,PARSEC,benzene,8219,242669,0,theoretical/quantum chemistry problem,PARSEC_benzene.mtx.gz,540481440
+97,ML_Graph,indianpines_10NN,9144,124656,0,undirected weighted graph,ML_Graph_indianpines_10NN.mtx.gz,668975040
+98,Schenk_IBMNA,c-40,9941,81501,0,optimization problem,Schenk_IBMNA_c-40.mtx.gz,790667376
+99,Schenk_IBMNA,c-44,10728,85000,0,optimization problem,Schenk_IBMNA_c-44.mtx.gz,920805696
+100,Oberwolfach,t2dah_e,11445,176117,1,duplicate model reduction problem,Oberwolfach_t2dah_e.mtx.gz,1047995760

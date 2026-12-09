@@ -8,3 +8,4 @@ x64/
 /datasets/
 __pycache__/
 !/results/all_results.csv
+!/scripts/datasets.csv

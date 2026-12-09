@@ -1,5 +1,13 @@
 """
-Run Sequential, OpenMP, MPI and CUDA on every dataset and save the results to one CSV file.
+Download every dataset from the GitHub release, then run Sequential, OpenMP, MPI and CUDA
+on it and save the results to one CSV file.
+
+The datasets are 100 public matrices from the SuiteSparse Matrix Collection
+(https://sparse.tamu.edu), listed in scripts/datasets.csv. They are stored as Matrix Market
+files (.mtx.gz) in the "datasets" release of this GitHub repository. For each dataset the script
+    1. downloads <group>_<name>.mtx.gz from the release (skipped if it is already downloaded)
+    2. converts it to the dense binary file read by the programs (b = A * x, x[i] = 1 + i % 10)
+    3. feeds the file to every program, one test at a time
 
 Each program is called once per test and prints one line:
     RESULT,<time>,<max_error>,<residual>[,<kernel_time>]
@@ -17,19 +25,24 @@ Two tests:
 Finished tests are kept in the CSV, so the script can be stopped and started again.
 
 Usage:
-    py run_experiments.py --data D:\\gaussian_datasets
-    py run_experiments.py --data D:\\gaussian_datasets --max-n 512    (quick check)
+    py run_experiments.py --data D:\\gaussian_public
+    py run_experiments.py --data D:\\gaussian_public --max-n 512    (quick check)
 """
 
 import argparse
 import csv
-import glob
+import gzip
 import os
-import re
 import subprocess
 import time
+import urllib.request
+
+from mtx import read_mtx, make_system, write_dataset
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+LIST_FILE = os.path.join(ROOT, "scripts", "datasets.csv")
+RELEASE_URL = "https://github.com/hyy1018/parallel-gaussian-elimination/releases/download/datasets/"
+
 OPENMP_EXE = os.path.join(ROOT, "openmp", "x64", "Release", "openmp.exe")
 MPI_EXE = os.path.join(ROOT, "mpi", "x64", "Release", "mpi.exe")
 CUDA_EXE = os.path.join(ROOT, "cuda", "x64", "Release", "cuda.exe")
@@ -67,13 +80,36 @@ def runs_for(n):
     return 1
 
 
-def find_datasets(folder, max_n):
+def read_list(max_n):
     datasets = []
-    for path in sorted(glob.glob(os.path.join(folder, "data_*_n*.bin"))):
-        n = int(re.search(r"_n(\d+)\.bin$", path).group(1))
-        if n <= max_n:
-            datasets.append((os.path.basename(path), path, n))
+    with open(LIST_FILE, newline="") as f:
+        for row in csv.DictReader(f):
+            n = int(row["n"])
+            if n <= max_n:
+                datasets.append((row["file"][:-len(".mtx.gz")], row["file"], n))
     return datasets
+
+
+def prepare_dataset(folder, file_name):
+    """Download the .mtx.gz file from the GitHub release and convert it to a .bin file."""
+    mtx_path = os.path.join(folder, "mtx", file_name)
+    bin_path = os.path.join(folder, "bin", file_name[:-len(".mtx.gz")] + ".bin")
+    if os.path.exists(bin_path):
+        return bin_path
+
+    if not os.path.exists(mtx_path):
+        os.makedirs(os.path.dirname(mtx_path), exist_ok=True)
+        print(f"   downloading {file_name}")
+        urllib.request.urlretrieve(RELEASE_URL + file_name, mtx_path + ".part")
+        os.replace(mtx_path + ".part", mtx_path)
+
+    os.makedirs(os.path.dirname(bin_path), exist_ok=True)
+    with gzip.open(mtx_path, "rt", encoding="ascii", errors="replace") as f:
+        n, A = read_mtx(f)
+    Ab, x_true = make_system(A)
+    write_dataset(bin_path + ".part", Ab, x_true)
+    os.replace(bin_path + ".part", bin_path)
+    return bin_path
 
 
 def pick_scaling(datasets):
@@ -83,13 +119,6 @@ def pick_scaling(datasets):
         if best not in picked:
             picked.append(best)
     return picked
-
-
-def mpi_processes(n, wanted):
-    for p in [wanted, 8, 4, 2, 1]:
-        if p <= wanted and p <= n and n % p == 0:
-            return p
-    return 1
 
 
 def build_command(model, path, method, workers, runs):
@@ -124,37 +153,33 @@ def load_done(out_path):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--data", default=os.path.join(ROOT, "datasets"), help="folder with the datasets")
+    parser.add_argument("--data", default=r"D:\gaussian_public", help="folder for the downloaded datasets")
     parser.add_argument("--out", default=os.path.join(ROOT, "results", "all_results.csv"))
     parser.add_argument("--max-n", type=int, default=10**9, help="skip datasets larger than this n")
     args = parser.parse_args()
 
-    datasets = find_datasets(args.data, args.max_n)
-    if not datasets:
-        print("No datasets found in", args.data)
-        return
+    datasets = read_list(args.max_n)
 
     tasks = []
-    for name, path, n in datasets:
-        tasks.append((name, path, n, "size", "sequential", "seq", 1))
+    for name, file_name, n in datasets:
+        tasks.append((name, file_name, n, "size", "sequential", "seq", 1))
         for v in OPENMP_VERSIONS:
-            tasks.append((name, path, n, "size", "openmp", v, DEFAULT_THREADS))
+            tasks.append((name, file_name, n, "size", "openmp", v, DEFAULT_THREADS))
         for v in MPI_VERSIONS:
-            tasks.append((name, path, n, "size", "mpi", v, mpi_processes(n, DEFAULT_PROCESSES)))
+            tasks.append((name, file_name, n, "size", "mpi", v, DEFAULT_PROCESSES))
         for v in CUDA_VERSIONS:
-            tasks.append((name, path, n, "size", "cuda", v, DEFAULT_BLOCK))
+            tasks.append((name, file_name, n, "size", "cuda", v, DEFAULT_BLOCK))
 
-    for name, path, n in pick_scaling(datasets):
+    for name, file_name, n in pick_scaling(datasets):
         for v in OPENMP_VERSIONS:
             for t in THREAD_COUNTS:
-                tasks.append((name, path, n, "scaling", "openmp", v, t))
+                tasks.append((name, file_name, n, "scaling", "openmp", v, t))
         for v in MPI_VERSIONS:
             for p in PROCESS_COUNTS:
-                if n % p == 0:
-                    tasks.append((name, path, n, "scaling", "mpi", v, p))
+                tasks.append((name, file_name, n, "scaling", "mpi", v, p))
         for v in CUDA_VERSIONS:
             for b in BLOCK_SIZES:
-                tasks.append((name, path, n, "scaling", "cuda", v, b))
+                tasks.append((name, file_name, n, "scaling", "cuda", v, b))
 
     os.makedirs(os.path.dirname(args.out), exist_ok=True)
     done = load_done(args.out)
@@ -168,7 +193,7 @@ def main():
         writer.writeheader()
 
     start = time.time()
-    for i, (name, path, n, test, model, method, workers) in enumerate(tasks, start=1):
+    for i, (name, file_name, n, test, model, method, workers) in enumerate(tasks, start=1):
         label = f"[{i}/{len(tasks)}] n = {n:5d}  {test:7s} {model:10s} {method:11s} {workers:2d}"
         if (name, test, model, method, str(workers)) in done:
             continue
@@ -177,6 +202,7 @@ def main():
         row = {"dataset": name, "n": n, "bytes": dataset_bytes(n), "test": test, "model": model,
                "method": method, "workers": workers, "runs": runs}
         try:
+            path = prepare_dataset(args.data, file_name)
             t, kernel_time, max_error, res = run_program(build_command(model, path, method, workers, runs))
             row.update(time=f"{t:.6e}", kernel_time=kernel_time, max_error=f"{max_error:.3e}",
                        residual=f"{res:.3e}", status="PASS" if max_error < TOLERANCE else "FAIL")
