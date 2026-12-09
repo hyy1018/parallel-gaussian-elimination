@@ -1,6 +1,6 @@
 # Parallel Gaussian Elimination (OpenMP, MPI and CUDA)
 
-AMCS2103 Parallel and Distributed Computing, TAR UMT, Group 7 (DCS).
+AMCS2103 Parallel and Distributed Computing DCS G7
 
 The program solves a system of linear equations **Ax = b** with Gaussian elimination and partial pivoting. It runs a sequential version first as the baseline, then a parallel version, and compares them on execution time, speedup and efficiency. The same algorithm is parallelised in three ways:
 
