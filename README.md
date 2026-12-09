@@ -107,21 +107,33 @@ cuda\x64\Release\cuda.exe D:\gaussian_datasets\data_042_n800.bin 2d 16 3
 
 Without arguments the programs show the menu as before.
 
-## Results (speedup over sequential)
+## Results (100 datasets)
 
-| n | OpenMP static (16 threads) | MPI interleaved (8 processes) | CUDA 2D grid (16 x 16) |
-|---|---|---|---|
-| 256 | 0.383 | 0.549 | 0.264 |
-| 512 | 1.158 | 1.564 | 0.901 |
-| 1024 | 2.245 | 2.495 | 1.665 |
-| 2048 | 4.982 | 4.346 | 3.872 |
-| 4096 | 2.053 | 2.018 | 5.424 |
+Tested on one computer with an Intel Core i5-14450HX (10 cores, 20 MB cache) and an NVIDIA RTX 4050 Laptop GPU. All 1,002 tests gave PASS. The full results are in `results/all_results.csv` and the graphs in `results/graphs`.
 
-Best scalability results at n = 2048: OpenMP static with 8 threads 5.160x, MPI interleaved with 8 processes 4.238x, CUDA 2D grid with 16 x 16 blocks 3.769x.
+Speedup over sequential for 13 of the 100 datasets:
 
-For small matrices the parallel versions are slower than sequential because the cost of creating threads, sending messages or launching kernels is larger than the work. At n = 4096 the matrix no longer fits in the CPU cache, so OpenMP and MPI drop, while CUDA keeps improving and becomes the fastest.
+| Dataset size | n | Sequential time (s) | OpenMP static (8 threads) | MPI interleaved (8 processes) | CUDA 2D grid (16 x 16) |
+|---|---|---|---|---|---|
+| 160 B | 4 | 1.400e-07 | 0.0015 | 0.0028 | 0.0014 |
+| 576 B | 8 | 3.300e-07 | 0.0022 | 0.0030 | 0.0020 |
+| 8.45 KB | 32 | 4.180e-06 | 0.0144 | 0.0107 | 0.0086 |
+| 101 KB | 112 | 1.696e-04 | 0.217 | 0.168 | 0.104 |
+| 994 KB | 352 | 0.00237 | 0.860 | 0.587 | 0.413 |
+| 5.13 MB | 800 | 0.0319 | 2.867 | 1.455 | 1.237 |
+| 9.76 MB | 1104 | 0.0917 | 3.700 | 2.425 | 1.655 |
+| 24.8 MB | 1760 | 0.563 | **5.361** | 3.918 | 2.977 |
+| 39 MB | 2208 | 1.534 | 4.142 | 3.543 | 4.212 |
+| 98.3 MB | 3504 | 7.172 | 2.347 | 2.202 | 5.053 |
+| 296 MB | 6080 | 41.01 | 1.867 | 1.793 | 5.772 |
+| 978 MB | 11056 | 245.7 | 1.732 | 1.752 | 5.851 |
+| 1.07 GB | 11584 | 279.6 | 1.707 | 1.726 | 5.781 |
 
-All results gave PASS.
+- Below about 1.3 MB the sequential program is the fastest, because the cost of creating threads, sending messages or launching kernels is larger than the work.
+- From about 1.3 MB to 39 MB OpenMP is the fastest, with the highest CPU speedup of 5.36x at 24.8 MB. MPI follows closely (highest 4.17x at 32.5 MB).
+- Above 39 MB CUDA is the fastest (highest 5.89x at 170 MB). OpenMP and MPI fall to about 1.7x because the matrix no longer fits in the CPU cache and the cores share the same memory bandwidth.
+
+Scaling test (1 MB, 100 MB and 1 GB datasets): OpenMP reaches only about 1.77x with 16 threads on the 1 GB dataset, MPI interleaved is best with 8 processes, and the CUDA 16 x 16 block is the best block size (5.85x for 1 GB with the 2D grid version).
 
 ## Files
 
@@ -137,3 +149,5 @@ All results gave PASS.
 | `scripts/run_experiments.py` | Runs every version on every dataset and saves `results/all_results.csv` |
 | `scripts/plot_results.py` | Draws the graphs from the results |
 | `requirements.txt` | Python packages needed by the scripts |
+| `results/all_results.csv` | Results of all 1,002 tests |
+| `results/graphs/` | The 11 graphs used in the report |
