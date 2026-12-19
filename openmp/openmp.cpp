@@ -351,7 +351,7 @@ double gaussian_openmp_interleaved(double* A, double* x, int n, int threads) {
 
 ////// main
 
-constexpr int LINE_WIDTH = 112;
+constexpr int LINE_WIDTH = 128;
 constexpr int DEMO_N = 4;
 constexpr double TOLERANCE = 1e-6;
 
@@ -735,8 +735,9 @@ int show_menu() {
 	print_line('-');
 	print_center("MAIN MENU");
 	print_line('-');
-	printf("   [1] START GAUSSIAN WITH OPENMP\n");
-	printf("   [2] END\n");
+	printf("   [1] START DEMO\n");
+	printf("   [2] RUN 100 DATASETS (OPENMP ONLY)\n");
+	printf("   [3] END\n");
 	print_line('-');
 	printf(" Enter your choice: ");
 	fflush(stdout);
@@ -744,7 +745,7 @@ int show_menu() {
 	int result = scanf_s("%d", &choice);
 
 	if (result == EOF) {
-		return 2;
+		return 3;
 	}
 	if (result != 1) {
 		int c;
@@ -848,13 +849,25 @@ int main(int argc, char* argv[]) {
 			run_gaussian_openmp();
 		}
 		else if (choice == 2) {
+			print_title("100 DATASETS BENCHMARK");
+			printf(" Running Sequential + OpenMP only...\n");
+			printf(" Dataset files and benchmark settings are managed by scripts/run_experiments.py.\n\n");
+			int result = system("run_100_datasets.bat");
+			if (result != 0) {
+				printf("\n100 Dataset benchmark returned an error. Check Python, MPI and executable paths.\n");
+			}
+			printf("\nPress Enter to return to the menu...");
+			int c; while ((c = getchar()) != '\n' && c != EOF) {}
+			getchar();
+		}
+		else if (choice == 3) {
 			print_title("PROGRAM ENDED");
 		}
 		else {
-			printf(" Invalid choice, please enter 1 or 2.\n");
+			printf(" Invalid choice, please enter 1, 2 or 3.\n");
 		}
 
-	} while (choice != 2);
+	} while (choice != 3);
 
 	return 0;
 }

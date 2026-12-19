@@ -17,8 +17,8 @@ Each program is called once per test and prints one line:
     cuda.exe <dataset> <row|2d|shared> <block> <runs>
 
 Two tests:
-    size     every dataset, each version with its default setting
-             (OpenMP 8 threads, MPI 8 processes, CUDA 16 x 16 block)
+    size     every dataset; OpenMP uses 8 threads, MPI Sectioned and Interleaved
+             each use 1, 4, 8 and 16 processes, CUDA uses the default block size 16
     scaling  datasets closest to 1 MB, 100 MB and 1 GB,
              OpenMP / MPI with 1, 2, 4, 8, 16 and CUDA with 8, 16, 32 block sizes
 
@@ -53,11 +53,11 @@ MPI_VERSIONS = ["sectioned", "interleaved"]
 CUDA_VERSIONS = ["row", "2d", "shared"]
 
 DEFAULT_THREADS = 8
-DEFAULT_PROCESSES = 8
+MPI_SIZE_PROCESS_COUNTS = [1, 4, 8, 16]
 DEFAULT_BLOCK = 16
 
 THREAD_COUNTS = [1, 2, 4, 8, 16]
-PROCESS_COUNTS = [1, 2, 4, 8, 16]
+PROCESS_COUNTS = [1, 2, 4, 8, 16]  # Keep the original scaling-test configurations
 BLOCK_SIZES = [8, 16, 32]
 SCALING_TARGETS = [1e6, 100e6, 1e9]     # bytes
 
@@ -151,38 +151,113 @@ def load_done(out_path):
     return done
 
 
+def remove_previous_model_rows(out_path, model):
+    """On a forced rerun, replace this model's old rows and its Sequential baseline."""
+    if not os.path.exists(out_path):
+        return
+    keep = []
+    with open(out_path, newline="") as f:
+        for row in csv.DictReader(f):
+            if row["model"] not in (model, "sequential"):
+                keep.append(row)
+    with open(out_path, "w", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=FIELDS)
+        writer.writeheader()
+        writer.writerows(keep)
+
+
+
+def display_group_header(name, n, test):
+    """Print a Demo-style result table heading for one dataset/test group."""
+    print("\n" + "=" * 128)
+    print(f" DATASET : {name}")
+    print(f" MATRIX  : {n} x {n}     TEST : {test.upper()}")
+    print("=" * 128)
+    print(f" {'Version':<24} {'Workers':>8} {'Time (s)':>12} {'Kernel (s)':>12} {'Speedup':>10} {'Efficiency':>11} {'Max error':>12} {'Residual':>12} {'Check':>7}")
+    print("-" * 128)
+
+
+def display_result(row, model, method, workers):
+    """Print one result using the same metrics shown by the Demo tables."""
+    labels = {
+        "seq": "Sequential",
+        "spmd": "OpenMP SPMD",
+        "static": "OpenMP Static",
+        "static1": "OpenMP Static,1",
+        "sectioned": "MPI Sectioned",
+        "interleaved": "MPI Interleaved",
+        "row": "CUDA Row",
+        "2d": "CUDA 2D",
+        "shared": "CUDA Shared",
+    }
+    version = labels.get(method, method)
+    if model == "cuda":
+        # CUDA Row uses a 1D block (workers * workers threads); 2D and Shared
+        # use a workers-by-workers 2D block, matching cuda.cpp's block_label().
+        worker_label = str(workers * workers) if method == "row" else f"{workers}x{workers}"
+    else:
+        worker_label = str(workers)
+    def number(key, fmt, default="-"):
+        value = row.get(key, "")
+        if value in (None, ""):
+            return default
+        try:
+            return format(float(value), fmt)
+        except (TypeError, ValueError):
+            return default
+    status = row.get("status", "ERROR")
+    print(f" {version:<24} {worker_label:>8} {number('time', '.6f'):>12} {number('kernel_time', '.6f'):>12} {number('speedup', '.3f'):>10} {number('efficiency', '.1%'):>11} {number('max_error', '.3e'):>12} {number('residual', '.3e'):>12} {status:>7}")
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--data", default=r"D:\gaussian_public", help="folder for the downloaded datasets")
     parser.add_argument("--out", default=os.path.join(ROOT, "results", "all_results.csv"))
     parser.add_argument("--max-n", type=int, default=10**9, help="skip datasets larger than this n")
+    parser.add_argument("--model", choices=["openmp", "mpi", "cuda"], default="all",
+                        help="run only the selected parallel model (Sequential is always included)")
+    parser.add_argument("--force", action="store_true",
+                        help="rerun tests even when matching results already exist in the CSV")
     args = parser.parse_args()
 
     datasets = read_list(args.max_n)
 
+    # Each project runs its own parallel implementation plus a Sequential baseline.
+    # This keeps OpenMP, MPI and CUDA runs independent while preserving comparisons.
     tasks = []
     for name, file_name, n in datasets:
         tasks.append((name, file_name, n, "size", "sequential", "seq", 1))
-        for v in OPENMP_VERSIONS:
-            tasks.append((name, file_name, n, "size", "openmp", v, DEFAULT_THREADS))
-        for v in MPI_VERSIONS:
-            tasks.append((name, file_name, n, "size", "mpi", v, DEFAULT_PROCESSES))
-        for v in CUDA_VERSIONS:
-            tasks.append((name, file_name, n, "size", "cuda", v, DEFAULT_BLOCK))
+        if args.model in ("all", "openmp"):
+            for v in OPENMP_VERSIONS:
+                tasks.append((name, file_name, n, "size", "openmp", v, DEFAULT_THREADS))
+        if args.model in ("all", "mpi"):
+            # For every dataset, compare both MPI algorithms at 1, 4, 8 and 16 processes.
+            # The Sequential baseline above is shared by all MPI configurations.
+            for v in MPI_VERSIONS:
+                for p in MPI_SIZE_PROCESS_COUNTS:
+                    tasks.append((name, file_name, n, "size", "mpi", v, p))
+        if args.model in ("all", "cuda"):
+            for v in CUDA_VERSIONS:
+                tasks.append((name, file_name, n, "size", "cuda", v, DEFAULT_BLOCK))
 
     for name, file_name, n in pick_scaling(datasets):
-        for v in OPENMP_VERSIONS:
-            for t in THREAD_COUNTS:
-                tasks.append((name, file_name, n, "scaling", "openmp", v, t))
-        for v in MPI_VERSIONS:
-            for p in PROCESS_COUNTS:
-                tasks.append((name, file_name, n, "scaling", "mpi", v, p))
-        for v in CUDA_VERSIONS:
-            for b in BLOCK_SIZES:
-                tasks.append((name, file_name, n, "scaling", "cuda", v, b))
+        if args.model in ("all", "openmp"):
+            for v in OPENMP_VERSIONS:
+                for t in THREAD_COUNTS:
+                    tasks.append((name, file_name, n, "scaling", "openmp", v, t))
+        if args.model in ("all", "mpi"):
+            for v in MPI_VERSIONS:
+                for p in PROCESS_COUNTS:
+                    tasks.append((name, file_name, n, "scaling", "mpi", v, p))
+        if args.model in ("all", "cuda"):
+            for v in CUDA_VERSIONS:
+                for b in BLOCK_SIZES:
+                    tasks.append((name, file_name, n, "scaling", "cuda", v, b))
 
     os.makedirs(os.path.dirname(args.out), exist_ok=True)
-    done = load_done(args.out)
+    if args.force:
+        remove_previous_model_rows(args.out, args.model)
+    done = {} if args.force else load_done(args.out)
     seq_time = {row["dataset"]: float(row["time"]) for row in done.values()
                 if row["model"] == "sequential" and row["status"] == "PASS"}
 
@@ -193,12 +268,20 @@ def main():
         writer.writeheader()
 
     start = time.time()
+    current_group = None
     for i, (name, file_name, n, test, model, method, workers) in enumerate(tasks, start=1):
-        label = f"[{i}/{len(tasks)}] n = {n:5d}  {test:7s} {model:10s} {method:11s} {workers:2d}"
-        if (name, test, model, method, str(workers)) in done:
+        group = (name, n, test)
+        if group != current_group:
+            current_group = group
+            display_group_header(name, n, test)
+
+        key = (name, test, model, method, str(workers))
+        runs = runs_for(n)
+        if key in done:
+            # Re-display completed rows when resuming, so the table remains complete.
+            display_result(done[key], model, method, workers)
             continue
 
-        runs = runs_for(n)
         row = {"dataset": name, "n": n, "bytes": dataset_bytes(n), "test": test, "model": model,
                "method": method, "workers": workers, "runs": runs}
         try:
@@ -215,16 +298,21 @@ def main():
                 row["speedup"] = f"{speedup:.4f}"
                 if model in ("openmp", "mpi"):
                     row["efficiency"] = f"{speedup / workers:.4f}"
-            print(f"{label}  {t:12.6e} s  {row['status']}")
+            display_result(row, model, method, workers)
         except Exception as e:
             row["status"] = "ERROR"
-            print(f"{label}  ERROR: {e}")
+            print(f" {model} {method} ({workers}) ERROR: {e}")
 
         writer.writerow(row)
         f.flush()
 
     f.close()
-    print(f"Finished in {(time.time() - start) / 60:.1f} minutes. Results: {args.out}")
+    print("\n" + "=" * 128)
+    print(f" {args.model.upper()} 100 DATASET BENCHMARK COMPLETED")
+    print("=" * 128)
+    print(f" Total test configurations : {len(tasks)}")
+    print(f" Total running time        : {(time.time() - start) / 60:.1f} minutes")
+    print(f" Results saved to          : {args.out}")
 
 
 if __name__ == "__main__":

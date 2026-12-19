@@ -1,0 +1,44 @@
+100 DATASET MENU INTEGRATION
+============================
+
+Each Visual Studio project now has its own Menu:
+  1. START DEMO
+  2. RUN 100 DATASETS (project-specific)
+  3. END
+
+OpenMP project:
+  - Runs Sequential baseline + OpenMP SPMD, Static and Static,1.
+  - Uses openmp/run_100_datasets.bat.
+
+MPI project:
+  - Runs one Sequential baseline per dataset.
+  - For each dataset, MPI Sectioned runs with 1, 4, 8 and 16 processes,
+    followed by MPI Interleaved with 1, 4, 8 and 16 processes.
+  - The separate scaling test keeps its original process counts: 1, 2, 4, 8, 16.
+  - MPI is launched using mpiexec -n by the Python runner.
+  - Uses mpi/run_100_datasets.bat.
+
+CUDA project:
+  - Runs Sequential baseline + CUDA Row, 2D and Shared.
+  - Uses cuda/run_100_datasets.bat.
+
+Important:
+  - Option 2 uses --force, so it REALLY reruns the tests instead of merely
+    displaying rows already present in results/all_results.csv.
+  - With --force, previous rows for the selected project and its Sequential
+    baseline are replaced in results/all_results.csv; other projects' rows remain.
+  - Sequential is run using openmp/x64/Release/openmp.exe in its dataset
+    sequential mode. Therefore, build the OpenMP Release executable as well
+    as the project you want to benchmark.
+  - Build the required OpenMP, MPI and CUDA Release executables before running
+    the corresponding benchmark. MPI also requires MS-MPI and CUDA requires
+    a working CUDA runtime/toolkit installation.
+  - Dataset generation, dataset list, algorithms and existing run-count rules
+    are unchanged. The Python script still reuses existing .bin dataset files.
+
+To run without Visual Studio, from the relevant project folder run:
+  run_100_datasets.bat
+
+The benchmark output table includes the Sequential row and the selected
+project's parallel versions, with time, speedup, efficiency where applicable,
+max error, residual and PASS/FAIL status.

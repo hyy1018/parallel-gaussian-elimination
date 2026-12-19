@@ -21,7 +21,7 @@ For every matrix A the true answer is set to `x[i] = 1 + (i % 10)`, then `b = A 
 
 A result is marked PASS when the difference is below `1e-6`.
 
-The menu mode of each program (run without arguments) is only a quick demonstration: it builds its own small test systems with a fixed random seed (`mt19937(100)`) for n = 256 to 4096.
+Each program opens a three-option menu when run without arguments. Option 1 is a quick demonstration using small test systems with a fixed random seed (`mt19937(100)`) for n = 256 to 4096. Option 2 runs the public-dataset benchmark for that project's parallel model together with the Sequential baseline; option 3 exits.
 
 ## Requirements
 
@@ -38,7 +38,8 @@ Open the `.sln` file in each folder and build in **Release | x64**.
 **OpenMP**
 
 ```
-openmp\x64\Release\openmp.exe
+cd openmp
+x64\Release\openmp.exe
 ```
 
 **MPI**
@@ -53,16 +54,27 @@ mpiexec -n 8 x64\Release\mpi.exe
 **CUDA**
 
 ```
-cuda\x64\Release\cuda.exe
+cd cuda
+x64\Release\cuda.exe
 ```
 
-Each program shows a menu. Choose option 1 to start. It runs:
+Each program shows a menu:
+
+- **1 — Start demo:** run the original demonstration (the exact label varies by project).
+- **2 — Run 100 datasets:** run the project-specific automated benchmark, including the Sequential baseline.
+- **3 — End:** exit the program.
+
+Option 1 runs:
 
 1. a small 4 x 4 example that prints the matrix before and after elimination and the answer,
 2. the size test (256 to 4096),
 3. the scalability test at n = 2048 (threads for OpenMP, block sizes for CUDA, process counts through `run_mpi.bat` for MPI),
 
 then prints a summary. The times are also saved to `results_openmp.csv`, `results_mpi.csv` or `results_cuda.csv`.
+
+For option 2, build the OpenMP executable as well as the selected project in **Release | x64**; `openmp.exe` provides the Sequential baseline for every automated benchmark. Run each project from its project directory (Visual Studio's x64 debugger working directory is configured accordingly). For MPI benchmark mode, use the project menu or run the batch file directly from `mpi/`; the Python runner launches the required process counts with `mpiexec -n`.
+
+The project-specific batch files are `openmp/run_100_datasets.bat`, `mpi/run_100_datasets.bat` and `cuda/run_100_datasets.bat`. Each invokes the Python script with `--model` and `--force`. Run them one at a time to avoid CPU/GPU resource contention. See [HOW_TO_RUN_100_DATASETS.txt](HOW_TO_RUN_100_DATASETS.txt) for details.
 
 ## Experiments with 100 public datasets
 
@@ -90,10 +102,10 @@ For each dataset, one by one, the script:
 2. converts it to the binary file read by the programs, `<data>\bin\<name>.bin` (n, then [A | b], then the known answer x),
 3. feeds the file to every program, one test at a time.
 
-- Size test: every dataset with Sequential, the three OpenMP versions (8 threads), the two MPI versions (8 processes) and the three CUDA versions (16 x 16 block)
+- Size test: every dataset with Sequential, the three OpenMP versions (8 threads), both MPI versions (1, 4, 8 and 16 processes each), and the three CUDA versions (block parameter 16)
 - Scaling test: the datasets closest to 1 MB, 100 MB and 1 GB (`JGD_CAG_CAG_mat364`, `HB_lshp3466`, `Oberwolfach_t2dah_e`) with 1 to 16 threads or processes and 8 x 8 to 32 x 32 CUDA blocks
 
-All results go to `results\all_results.csv`. If the script is stopped, running it again continues from where it stopped. Add `--max-n 512` for a quick check with the small datasets only.
+All results go to `results\all_results.csv`. Without `--force`, running the script again resumes by reusing completed configurations. Add `--max-n 512` for a quick check with the small datasets only. The project menus instead invoke a forced rerun of the selected model, replacing its previous rows and the Sequential baseline while retaining the other models' rows. Back up the CSV before forcing a rerun. The full benchmark now defines 1,602 distinct configurations; the historical results committed below have not yet been replaced.
 
 **2. Draw the graphs**
 
@@ -101,7 +113,7 @@ All results go to `results\all_results.csv`. If the script is stopped, running i
 py scripts\plot_results.py
 ```
 
-The PNG files are saved in `results\graphs`.
+The PNG files are saved in `results\graphs`. The existing plotting script is designed for the earlier fixed-worker size test. When using the expanded MPI size-test results, select a specific process count for each MPI curve before generating new graphs.
 
 The script calls each program with the dataset as a command-line argument, for example:
 
@@ -150,13 +162,17 @@ Scaling test (1 MB, 100 MB and 1 GB datasets): on the 1 GB dataset OpenMP and MP
 | `openmp/openmp.cpp` | Sequential baseline, three OpenMP versions, tests and summary |
 | `mpi/mpi.cpp` | Sequential baseline, sectioned and interleaved MPI versions, tests and summary |
 | `mpi/run_mpi.bat` | Runs the MPI program with 1 to 16 processes |
+| `openmp/run_100_datasets.bat` | Runs Sequential and OpenMP benchmark configurations |
+| `mpi/run_100_datasets.bat` | Runs Sequential and MPI benchmark configurations |
+| `cuda/run_100_datasets.bat` | Runs Sequential and CUDA benchmark configurations |
+| `HOW_TO_RUN_100_DATASETS.txt` | Revised menu and benchmark instructions |
 | `cuda/cuda.cpp` | Sequential baseline, menu, tests and summary for CUDA |
 | `cuda/cuda_kernel.cu` | CUDA kernels: pivot search, row swap, three elimination kernels, back substitution |
 | `cuda/cuda_kernel.cuh` | Declarations shared by `cuda.cpp` and `cuda_kernel.cu` |
 | `scripts/datasets.csv` | The 100 SuiteSparse matrices used as datasets |
 | `scripts/select_datasets.py` | Chose the 100 matrices from the SuiteSparse collection (run once, before uploading them to the release) |
 | `scripts/mtx.py` | Reads Matrix Market files and writes the binary dataset files |
-| `scripts/run_experiments.py` | Downloads each dataset from the GitHub release, runs every version on it and saves `results/all_results.csv` |
+| `scripts/run_experiments.py` | Downloads/reuses datasets, runs all or selected models, and saves `results/all_results.csv` |
 | `scripts/plot_results.py` | Draws the graphs from the results |
 | `requirements.txt` | Python packages needed by the scripts |
 | `results/all_results.csv` | Results of all 1,002 tests |
