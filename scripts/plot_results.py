@@ -59,12 +59,47 @@ def load(path):
     return rows
 
 
+
 def series(rows, test, model, method, value, workers=None):
-    points = [(r["bytes"], r[value]) for r in rows
-              if r["test"] == test and r["model"] == model and r["method"] == method
-              and (workers is None or r["workers"] == workers) and r[value] is not None]
+    default_workers = {
+        "sequential": 1,
+        "openmp": 8,
+        "mpi": 8,
+        "cuda": 16
+    }
+
+    if test == "size" and workers is None:
+        workers = default_workers.get(model)
+
+    baseline = {
+        r["dataset"]: r["time"]
+        for r in rows
+        if r["test"] == "size"
+        and r["model"] == "sequential"
+    }
+
+    points = []
+
+    for r in rows:
+        if r["test"] != test:
+            continue
+        if r["model"] != model or r["method"] != method:
+            continue
+        if workers is not None and r["workers"] != workers:
+            continue
+
+        y = r[value]
+
+        if test == "size" and value == "speedup":
+            y = baseline[r["dataset"]] / r["time"]
+
+        if y is not None:
+            points.append((r["bytes"], y))
+
     points.sort()
+
     return [p[0] for p in points], [p[1] for p in points]
+
 
 
 def size_axis(ax):

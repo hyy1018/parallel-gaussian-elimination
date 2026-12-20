@@ -27,7 +27,7 @@ Each program opens a three-option menu when run without arguments. Option 1 is a
 
 - Windows with Visual Studio 2022 (Desktop development with C++)
 - OpenMP: nothing extra, OpenMP support is turned on in the project
-- MPI: [Microsoft MPI (MS-MPI)](https://learn.microsoft.com/message-passing-interface/microsoft-mpi), both the runtime and the SDK. The project reads the `MSMPI_INC` and `MSMPI_LIB64` environment variables set by the installer
+- MPI: [Microsoft MPI (MS-MPI)](https://learn.microsoft.com/message-passing-interface/microsoft-mpi), both the runtime and the SDK. The project uses the `MSMPI_INC` environment variable and the corresponding SDK library directory
 - CUDA: an NVIDIA GPU and the CUDA Toolkit (the project uses the CUDA 13.5 build customisation; change the version in `cuda.vcxproj` if a different toolkit is installed)
 - Experiments and graphs: Python 3 with numpy and matplotlib (`py -m pip install -r requirements.txt`)
 
@@ -96,6 +96,8 @@ The programs read a dense augmented matrix [A | b], so a dataset takes n x (n + 
 py scripts\run_experiments.py --data D:\gaussian_public
 ```
 
+The default dataset folder is `D:\gaussian_public`. If the computer has no D: drive, use a writable folder on another drive with `--data` (for example, `py scripts\run_experiments.py --data C:\gaussian_public`). For menu option 2 on such a computer, add the same `--data` argument to the corresponding `run_100_datasets.bat` file.
+
 For each dataset, one by one, the script:
 
 1. downloads `<group>_<name>.mtx.gz` from the GitHub release into `<data>\mtx` (skipped if it is already there),
@@ -105,7 +107,7 @@ For each dataset, one by one, the script:
 - Size test: every dataset with Sequential, the three OpenMP versions (8 threads), both MPI versions (1, 4, 8 and 16 processes each), and the three CUDA versions (block parameter 16)
 - Scaling test: the datasets closest to 1 MB, 100 MB and 1 GB (`JGD_CAG_CAG_mat364`, `HB_lshp3466`, `Oberwolfach_t2dah_e`) with 1 to 16 threads or processes and 8 x 8 to 32 x 32 CUDA blocks
 
-All results go to `results\all_results.csv`. Without `--force`, running the script again resumes by reusing completed configurations. Add `--max-n 512` for a quick check with the small datasets only. The project menus instead invoke a forced rerun of the selected model, replacing its previous rows and the Sequential baseline while retaining the other models' rows. Back up the CSV before forcing a rerun. The full benchmark now defines 1,602 distinct configurations; the historical results committed below have not yet been replaced.
+All results go to `results\all_results.csv`. Without `--force`, running the script again resumes by reusing completed configurations. Add `--max-n 512` for a quick check with the small datasets only. The project menus instead invoke a forced rerun of the selected model, replacing its previous rows and the Sequential baseline while retaining the other models' rows. Back up the CSV before forcing a rerun. The full benchmark defines 1,602 distinct configurations. The committed CSV contains the latest completed results.
 
 **2. Draw the graphs**
 
@@ -113,7 +115,7 @@ All results go to `results\all_results.csv`. Without `--force`, running the scri
 py scripts\plot_results.py
 ```
 
-The PNG files are saved in `results\graphs`. The existing plotting script is designed for the earlier fixed-worker size test. When using the expanded MPI size-test results, select a specific process count for each MPI curve before generating new graphs.
+The 11 PNG files are saved in `results\graphs`. Size plots select OpenMP 8 threads, MPI 8 processes, and CUDA block parameter 16, and use the common Sequential time. Scaling plots retain each project's recorded Sequential baseline.
 
 The script calls each program with the dataset as a command-line argument, for example:
 
@@ -129,31 +131,32 @@ Without arguments the programs show the menu as before.
 
 ## Results (100 public datasets)
 
-Tested on one computer with an Intel Core i5-14450HX (10 cores, 20 MB cache) and an NVIDIA RTX 4050 Laptop GPU. All 1,002 tests gave PASS (largest error 4.5e-9). The full results are in `results/all_results.csv` and the graphs in `results/graphs`.
+Tested on one computer with an Intel Core i5-14450HX (10 cores, 20 MB cache) and an NVIDIA RTX 4050 Laptop GPU. All 1,602 tests gave PASS (largest maximum error 4.517e-9). This includes 1,500 size-test configurations and 102 scaling-test configurations. The full results are in `results/all_results.csv` and the graphs in `results/graphs`.
 
-Speedup over sequential for 12 of the 100 datasets:
+Speedup over the common Sequential baseline for 12 of the 100 datasets:
 
 | Dataset size | n | Matrix | Sequential time (s) | OpenMP static (8 threads) | MPI interleaved (8 processes) | CUDA 2D grid (16 x 16) |
 |---|---|---|---|---|---|---|
-| 240 B | 5 | vanHeukelum/cage3 | 1.600e-07 | 0.0005 | 0.0024 | 0.0012 |
-| 720 B | 9 | vanHeukelum/cage4 | 3.200e-07 | 0.0028 | 0.0032 | 0.0018 |
-| 8.45 KB | 32 | Hamrle/Hamrle1 | 5.410e-06 | 0.019 | 0.015 | 0.011 |
-| 90.7 KB | 106 | ML_Graph/breasttissue_10NN | 8.109e-05 | 0.104 | 0.077 | 0.050 |
-| 1.06 MB | 364 | JGD_CAG/CAG_mat364 | 0.00266 | 0.884 | 0.734 | 0.360 |
-| 5.35 MB | 817 | HB/bcsstm19 | 0.0346 | 2.32 | 2.03 | 0.69 |
-| 10.4 MB | 1138 | HB/1138_bus | 0.0980 | 3.99 | 2.70 | 0.81 |
-| 26.6 MB | 1824 | Nasa/nasa1824 | 0.657 | **5.77** | 4.32 | 1.48 |
-| 42.8 MB | 2312 | VDOL/lowThrust_2 | 1.952 | 4.01 | 3.39 | 2.75 |
-| 96.1 MB | 3466 | HB/lshp3466 | 7.071 | 2.38 | 2.09 | 2.32 |
-| 301 MB | 6136 | Shen/shermanACd | 49.23 | 1.99 | 1.98 | 2.93 |
-| 1.05 GB | 11445 | Oberwolfach/t2dah_e | 309.7 | 1.84 | 1.84 | 2.86 |
+| 240 B | 5 | vanHeukelum/cage3 | 1.300e-07 | 0.000654 | 0.00207 | 0.000914 |
+| 720 B | 9 | vanHeukelum/cage4 | 5.100e-07 | 0.00284 | 0.00480 | 0.00316 |
+| 8.45 KB | 32 | Hamrle/Hamrle1 | 8.840e-06 | 0.0284 | 0.0261 | 0.0154 |
+| 90.7 KB | 106 | ML_Graph/breasttissue_10NN | 8.072e-05 | 0.120 | 0.0886 | 0.0524 |
+| 1.06 MB | 364 | JGD_CAG/CAG_mat364 | 0.002659 | 0.952 | 0.723 | 0.369 |
+| 5.35 MB | 817 | HB/bcsstm19 | 0.03532 | 3.05 | 2.08 | 0.706 |
+| 10.4 MB | 1138 | HB/1138_bus | 0.09911 | 3.69 | 2.74 | 0.818 |
+| 26.6 MB | 1824 | Nasa/nasa1824 | 0.6793 | 5.69 | 4.51 | 1.53 |
+| 42.8 MB | 2312 | VDOL/lowThrust_2 | 1.913 | 3.88 | 2.80 | 2.69 |
+| 96.1 MB | 3466 | HB/lshp3466 | 7.102 | 2.36 | 2.27 | 2.33 |
+| 301 MB | 6136 | Shen/shermanACd | 42.82 | 1.86 | 1.83 | 2.55 |
+| 1.05 GB | 11445 | Oberwolfach/t2dah_e | 278.1 | 1.59 | 1.74 | 2.57 |
 
-- Below about 1.3 MB the sequential program is the fastest, because the cost of creating threads, sending messages or launching kernels is larger than the work.
-- From about 1.3 MB to about 100 MB OpenMP is the fastest, with the highest CPU speedup of 5.77x at 26.6 MB. MPI follows closely (highest 4.41x at 30.9 MB).
-- Above about 115 MB CUDA is the fastest (highest 3.63x at 350 MB). OpenMP and MPI fall to about 1.8x because the matrix no longer fits in the CPU cache and the cores share the same memory bandwidth.
-- `HB/fs_760_1` (4.6 MB) is a visible spike in the graphs: its values range from 1e-23 to 3.5e8, which makes the sequential CPU code unusually slow (checked by running it again), so the parallel versions look faster there.
+- Sequential is fastest for 57 of the datasets in the selected comparison.
+- OpenMP Static is fastest for 28 datasets, with a peak of 5.74x at 30.9 MB.
+- MPI Interleaved (8 processes) reaches 4.62x at 30.9 MB.
+- CUDA 2D Grid is fastest for 15 datasets from approximately 115 MB, with a peak of 3.40x at 540.5 MB. On the largest dataset, CUDA takes 108.2 seconds compared with 278.1 seconds for Sequential (2.57x).
+- The unusual HB/fs_760_1 (4.6 MB) observation appears as a spike in the graphs.
 
-Scaling test (1 MB, 100 MB and 1 GB datasets): on the 1 GB dataset OpenMP and MPI reach only about 2.0x with 16 threads or processes, because memory bandwidth is the limit. On the 1 MB dataset more workers make things slower (best is 4 threads or processes). For CUDA the 8 x 8 and 16 x 16 blocks are the best (2.86x for 1 GB with the 2D grid version), and 32 x 32 is slower.
+Scaling tests use the recorded Sequential baseline for each project. For the 1.1 MB dataset, OpenMP Static reaches 1.19x with 2 threads and MPI Interleaved reaches 1.20x with 4 processes. For 96 MB, OpenMP Static reaches 2.41x with 16 threads and MPI Interleaved reaches 2.30x with 8 processes. CUDA generally benefits from larger datasets.
 
 ## Files
 
@@ -175,5 +178,7 @@ Scaling test (1 MB, 100 MB and 1 GB datasets): on the 1 GB dataset OpenMP and MP
 | `scripts/run_experiments.py` | Downloads/reuses datasets, runs all or selected models, and saves `results/all_results.csv` |
 | `scripts/plot_results.py` | Draws the graphs from the results |
 | `requirements.txt` | Python packages needed by the scripts |
-| `results/all_results.csv` | Results of all 1,002 tests |
+| `results/all_results.csv` | Results of all 1,602 tests |
 | `results/graphs/` | The 11 graphs used in the report |
+
+The three project folders also include their demo result CSV files. Build artifacts and downloaded datasets are excluded from the source tree. The dataset release remains available separately.
